@@ -1,4 +1,5 @@
 # teste le dashboard avec des prix inventes, sans appeler Yahoo
+from app import dashboard
 from app.dashboard import build_figure, build_layout
 
 PRICES = {
@@ -30,3 +31,28 @@ def test_layout_shows_the_period():
     layout = build_layout(PRICES)
 
     assert "du 2026-12-01 au 2026-12-02" in str(layout)
+
+
+def test_kpis():
+    # TotalEnergies : +20 %, BNP : -10 %, CAC 40 : +10 %.
+    text = str(dashboard.build_kpis(PRICES))
+
+    assert "TotalEnergies : +20.00 %, ecart avec le CAC 40 : +10.00 points" in text
+    assert "BNP Paribas : -10.00 %, ecart avec le CAC 40 : -20.00 points" in text
+    assert "CAC 40 : +10.00 %" in text
+
+
+def test_period_choice_reloads_the_prices(monkeypatch):
+    periods = []
+
+    def fake_load_prices(period):
+        periods.append(period)
+        return PRICES
+
+    monkeypatch.setattr(dashboard, "load_prices", fake_load_prices)
+    figure, period_text, kpis = dashboard.update_dashboard("6mo")
+
+    assert periods == ["6mo"]
+    assert len(figure.data) == 3
+    assert period_text == "Source : Yahoo Finance, du 2026-12-01 au 2026-12-02"
+    assert len(kpis) == 3
