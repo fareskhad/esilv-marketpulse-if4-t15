@@ -16,6 +16,7 @@ from analytics.comparison import (  # noqa: E402
     total_return,
 )
 from analytics.risk import annual_volatility, correlation, max_drawdown  # noqa: E402
+from data.periods import slice_period  # noqa: E402
 from data.yahoo import fetch_all_prices  # noqa: E402
 
 NAMES = {
@@ -28,8 +29,14 @@ NAMES = {
 PERIODS = {"1mo": "1 mois", "6mo": "6 mois", "1y": "1 an"}
 
 
+# Les prix d'un an, téléchargés une seule fois puis gardés en mémoire.
+CACHE = {}
+
+
 def load_data(period="1y"):
-    raw = fetch_all_prices(period=period)
+    if "prices" not in CACHE:
+        CACHE["prices"] = fetch_all_prices(period="1y")
+    raw = slice_period(CACHE["prices"], period)
     return align_series(raw), alignment_report(raw)
 
 
