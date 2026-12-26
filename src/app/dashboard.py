@@ -15,7 +15,7 @@ from analytics.comparison import (  # noqa: E402
     spread,
     total_return,
 )
-from analytics.risk import annual_volatility, correlation, max_drawdown  # noqa: E402
+from analytics.risk import annual_volatility, correlation, drawdown_series, max_drawdown  # noqa: E402
 from data.periods import slice_period  # noqa: E402
 from data.yahoo import fetch_all_prices  # noqa: E402
 
@@ -28,7 +28,7 @@ NAMES = {
 # Valeur utilisée par Yahoo Finance et texte affiché dans le menu.
 PERIODS = {"1mo": "1 mois", "6mo": "6 mois", "1y": "1 an"}
 
-
+METRICS = {"base100": "Base 100", "drawdown": "Drawdown (%)"}
 # Les prix d'un an, téléchargés une seule fois puis gardés en mémoire.
 CACHE = {}
 
@@ -40,20 +40,28 @@ def load_data(period="1y"):
     return align_series(raw), alignment_report(raw)
 
 
-def build_figure(prices):
+def build_figure(prices, metric="base100"):
     figure = go.Figure()
 
     for ticker, rows in prices.items():
         dates = []
         values = []
 
-        for point in base_100(rows):
+        if metric == "drawdown":
+            points = drawdown_series(rows)
+        else:
+            points = base_100(rows)
+
+        for point in points:
             dates.append(point["date"])
             values.append(point["value"])
 
         figure.add_trace(go.Scatter(x=dates, y=values, mode="lines", name=NAMES[ticker]))
 
-    figure.update_layout(xaxis_title="Date", yaxis_title="Base 100")
+    figure.update_layout(
+        xaxis_title="Date",
+        yaxis_title=METRICS[metric],
+    )
     return figure
 
 
@@ -77,7 +85,7 @@ def build_context_text(report):
 
     return (
         "Fréquence journalière, prix de clôture non ajustés. "
-        "Courbes en base 100, rendements en %, écarts en points. "
+        "Unités : base 100, rendements en %, écarts en points ; drawdown en %. "
         f"{report['CAC40']['common']} jours communs, "
         f"jours retirés à l'alignement : {removed_text}."
     )
@@ -138,11 +146,21 @@ def build_layout():
     options = []
     for value, label in PERIODS.items():
         options.append({"label": label, "value": value})
+    metric_options = []
+    for value, label in METRICS.items():
+        metric_options.append({"label": " " + label + "   ", "value": value})
 
     return html.Div(
         [
             html.H1("MarketPulse : TotalEnergies et BNP Paribas face au CAC 40"),
             dcc.Dropdown(id="period", options=options, value="1y", clearable=False),
+            dcc.RadioItems(
+                id="metric",
+                options=metric_options,
+                value="base100",
+                inline=True,
+                style={"margin": "10px 0"},
+            ),
             html.P(id="message", style={"color": "#b00020", "fontWeight": "bold"}),
             html.P(id="period-text"),
             html.P(id="context-text"),
@@ -164,15 +182,16 @@ app.layout = build_layout()
     Output("context-text", "children"),
     Output("kpis", "children"),
     Input("period", "value"),
+    Input("metric", "value"),
 )
-def update_dashboard(period):
+def update_dashboard(period, metric="base100"):
     try:
         prices, report = load_data(period)
     except Exception as error:
         return go.Figure(), build_error_text(error), "", "", []
 
     return (
-        build_figure(prices),
+        build_figure(prices, metric),
         "",
         build_period_text(prices),
         build_context_text(report),

@@ -3,7 +3,13 @@ import math
 
 import pytest
 
-from analytics.risk import annual_volatility, correlation, daily_returns, max_drawdown
+from analytics.risk import (
+    annual_volatility,
+    correlation,
+    daily_returns,
+    drawdown_series,
+    max_drawdown,
+)
 
 
 def make_rows(closes):
@@ -56,3 +62,12 @@ def test_correlation():
 
     assert round(correlation(same_way, index), 4) == 1
     assert round(correlation(opposite, index), 4) == -1
+
+
+def test_drawdown_series():
+    # 100, 120, 90, 130 : 0 %, 0 %, -25 %, 0 %.
+    values = drawdown_series(make_rows([100.0, 120.0, 90.0, 130.0]))
+    rounded = [round(point["value"], 2) for point in values]
+
+    assert rounded == [0, 0, -25, 0]
+    assert values[2]["date"] == "2026-12-03"
