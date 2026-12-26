@@ -1,4 +1,5 @@
 # Dashboard Dash : TotalEnergies et BNP Paribas face au CAC 40.
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from analytics.comparison import (  # noqa: E402
 )
 from analytics.risk import annual_volatility, correlation, drawdown_series, max_drawdown  # noqa: E402
 from data.periods import slice_period  # noqa: E402
+from data.sample import load_sample_info, load_sample_prices  # noqa: E402
 from data.yahoo import fetch_all_prices  # noqa: E402
 
 NAMES = {
@@ -29,13 +31,22 @@ NAMES = {
 PERIODS = {"1mo": "1 mois", "6mo": "6 mois", "1y": "1 an"}
 
 METRICS = {"base100": "Base 100", "drawdown": "Drawdown (%)"}
+# "yahoo" par défaut, "sample" pour l'échantillon hors ligne (scripts/run_dashboard.sh --sample).
+SOURCE = os.environ.get("MARKETPULSE_SOURCE", "yahoo")
+
 # Les prix d'un an, téléchargés une seule fois puis gardés en mémoire.
 CACHE = {}
 
 
+def load_all_prices():
+    if SOURCE == "sample":
+        return load_sample_prices()
+    return fetch_all_prices(period="1y")
+
+
 def load_data(period="1y"):
     if "prices" not in CACHE:
-        CACHE["prices"] = fetch_all_prices(period="1y")
+        CACHE["prices"] = load_all_prices()
     raw = slice_period(CACHE["prices"], period)
     return align_series(raw), alignment_report(raw)
 
@@ -68,7 +79,22 @@ def build_figure(prices, metric="base100"):
 def build_period_text(prices):
     first_date = prices["CAC40"][0]["date"]
     last_date = prices["CAC40"][-1]["date"]
-    return f"Source : Yahoo Finance, du {first_date} au {last_date}"
+    if SOURCE == "sample":
+        source = "échantillon hors ligne de Yahoo Finance"
+    else:
+        source = "Yahoo Finance"
+    return f"Source : {source}, du {first_date} au {last_date}"
+
+
+# Bandeau affiché seulement en mode hors ligne, pour ne jamais confondre avec des données LIVE.
+def build_source_banner():
+    if SOURCE != "sample":
+        return ""
+    info = load_sample_info()
+    return (
+        f"Mode hors ligne : données d'exemple enregistrées le {info['extracted_on']} "
+        f"depuis {info['source']}, pas des données LIVE."
+    )
 
 
 def build_context_text(report):
@@ -153,6 +179,11 @@ def build_layout():
     return html.Div(
         [
             html.H1("MarketPulse : TotalEnergies et BNP Paribas face au CAC 40"),
+            html.P(
+                build_source_banner(),
+                id="source-banner",
+                style={"color": "#b35c00", "fontWeight": "bold"},
+            ),
             dcc.Dropdown(id="period", options=options, value="1y", clearable=False),
             dcc.RadioItems(
                 id="metric",
