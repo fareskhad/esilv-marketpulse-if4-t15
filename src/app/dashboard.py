@@ -97,8 +97,8 @@ def build_kpi_table(prices):
     lines = []
     for ticker, rows in prices.items():
         if ticker == "CAC40":
-            gap = "-"
-            corr = "-"
+            gap = "référence"
+            corr = "référence"
         else:
             gap = f"{spread(rows, index_rows):+.2f} points"
             corr = f"{correlation(rows, index_rows):.2f}"
