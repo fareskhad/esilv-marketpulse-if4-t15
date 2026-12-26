@@ -121,3 +121,27 @@ def test_yahoo_failure_shows_a_message(monkeypatch):
     assert period_text == ""
     assert context_text == ""
     assert kpis == []
+
+
+def test_drawdown_figure():
+    figure = build_figure(PRICES, "drawdown")
+
+    assert figure.layout.yaxis.title.text == "Drawdown (%)"
+
+    # TotalEnergies ne fait que monter : son drawdown reste à 0.
+    assert list(figure.data[0].y) == [0, 0, 0]
+
+    # BNP passe de 70 à 66,5 puis 63 : -5 % puis -10 %.
+    bnp = [round(value, 2) for value in figure.data[1].y]
+    assert bnp == [0, -5, -10]
+
+
+def test_metric_choice(monkeypatch):
+    monkeypatch.setattr(dashboard, "load_data", lambda period: (PRICES, REPORT))
+
+    figure, message, period_text, context_text, kpis = dashboard.update_dashboard("1y", "drawdown")
+
+    assert figure.layout.yaxis.title.text == "Drawdown (%)"
+    assert message == ""
+    # Le tableau ne dépend pas de la métrique choisie.
+    assert len(kpis.children) == 4

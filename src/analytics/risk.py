@@ -37,6 +37,23 @@ def max_drawdown(rows):
     return worst
 
 
+def drawdown_series(rows):
+    if len(rows) == 0:
+        raise ValueError("La serie est vide")
+
+    peak = rows[0]["close"]
+    values = []
+
+    for row in rows:
+        if row["close"] > peak:
+            peak = row["close"]
+
+        drawdown = (row["close"] / peak - 1) * 100
+        values.append({"date": row["date"], "value": drawdown})
+
+    return values
+
+
 # correlation des rendements journaliers de deux series alignees, entre -1 et 1
 def correlation(stock_rows, index_rows):
     stock_returns = daily_returns(stock_rows)
