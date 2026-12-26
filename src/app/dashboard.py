@@ -8,7 +8,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import plotly.graph_objects as go  # noqa: E402
 from dash import Dash, Input, Output, dcc, html  # noqa: E402
 
-from analytics.comparison import align_series, base_100, spread, total_return  # noqa: E402
+from analytics.comparison import (  # noqa: E402
+    align_series,
+    alignment_report,
+    base_100,
+    spread,
+    total_return,
+)
 from data.yahoo import fetch_all_prices  # noqa: E402
 
 NAMES = {
@@ -21,8 +27,9 @@ NAMES = {
 PERIODS = {"1mo": "1 mois", "6mo": "6 mois", "1y": "1 an"}
 
 
-def load_prices(period="1y"):
-    return align_series(fetch_all_prices(period=period))
+def load_data(period="1y"):
+    raw = fetch_all_prices(period=period)
+    return align_series(raw), alignment_report(raw)
 
 
 def build_figure(prices):
@@ -48,6 +55,33 @@ def build_period_text(prices):
     return f"Source : Yahoo Finance, du {first_date} au {last_date}"
 
 
+def build_context_text(report):
+    removed = []
+
+    for ticker, info in report.items():
+        if len(info["removed"]) > 0:
+            removed.append(f"{NAMES[ticker]} {len(info['removed'])}")
+
+    if len(removed) == 0:
+        removed_text = "aucun"
+    else:
+        removed_text = ", ".join(removed)
+
+    return (
+        "Fréquence journalière, prix de clôture non ajustés. "
+        "Courbes en base 100, rendements en %, écarts en points. "
+        f"{report['CAC40']['common']} jours communs, "
+        f"jours retirés à l'alignement : {removed_text}."
+    )
+
+
+def build_error_text(error):
+    return (
+        f"Données indisponibles : {error}. "
+        "Vérifie la connexion internet, puis choisis à nouveau une période."
+    )
+
+
 def build_kpis(prices):
     kpis = []
 
@@ -61,7 +95,7 @@ def build_kpis(prices):
     return kpis
 
 
-def build_layout(prices):
+def build_layout():
     options = []
     for value, label in PERIODS.items():
         options.append({"label": label, "value": value})
@@ -70,28 +104,42 @@ def build_layout(prices):
         [
             html.H1("MarketPulse : TotalEnergies et BNP Paribas face au CAC 40"),
             dcc.Dropdown(id="period", options=options, value="1y", clearable=False),
-            html.P(build_period_text(prices), id="period-text"),
-            html.Div(build_kpis(prices), id="kpis"),
-            dcc.Graph(id="chart", figure=build_figure(prices)),
+            html.P(id="message", style={"color": "#b00020", "fontWeight": "bold"}),
+            html.P(id="period-text"),
+            html.P(id="context-text"),
+            html.Div(id="kpis"),
+            dcc.Graph(id="chart"),
         ]
     )
 
 
 app = Dash(__name__)
+app.layout = build_layout()
 
 
 # Recharge les prix et actualise l'affichage lorsque la période change.
 @app.callback(
     Output("chart", "figure"),
+    Output("message", "children"),
     Output("period-text", "children"),
+    Output("context-text", "children"),
     Output("kpis", "children"),
     Input("period", "value"),
 )
 def update_dashboard(period):
-    prices = load_prices(period)
-    return build_figure(prices), build_period_text(prices), build_kpis(prices)
+    try:
+        prices, report = load_data(period)
+    except Exception as error:
+        return go.Figure(), build_error_text(error), "", "", []
+
+    return (
+        build_figure(prices),
+        "",
+        build_period_text(prices),
+        build_context_text(report),
+        build_kpis(prices),
+    )
 
 
 if __name__ == "__main__":
-    app.layout = build_layout(load_prices())
     app.run(debug=False)
