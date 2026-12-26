@@ -15,6 +15,7 @@ from analytics.comparison import (  # noqa: E402
     spread,
     total_return,
 )
+from analytics.risk import annual_volatility, correlation, max_drawdown  # noqa: E402
 from data.yahoo import fetch_all_prices  # noqa: E402
 
 NAMES = {
@@ -82,17 +83,48 @@ def build_error_text(error):
     )
 
 
-def build_kpis(prices):
-    kpis = []
+# Une ligne par série : rendement, écart avec le CAC 40, volatilité, drawdown et corrélation.
+def build_kpi_table(prices):
+    index_rows = prices["CAC40"]
+    header = [
+        "Série",
+        "Rendement",
+        "Écart avec le CAC 40",
+        "Volatilité annualisée",
+        "Drawdown maximum",
+        "Corrélation avec le CAC 40",
+    ]
+    lines = []
+    for ticker, rows in prices.items():
+        if ticker == "CAC40":
+            gap = "référence"
+            corr = "référence"
+        else:
+            gap = f"{spread(rows, index_rows):+.2f} points"
+            corr = f"{correlation(rows, index_rows):.2f}"
+        lines.append(
+            [
+                NAMES[ticker],
+                f"{total_return(rows):+.2f} %",
+                gap,
+                f"{annual_volatility(rows):.2f} %",
+                f"{max_drawdown(rows):.2f} %",
+                corr,
+            ]
+        )
 
-    for ticker in ["TTE", "BNP"]:
-        stock_return = total_return(prices[ticker])
-        gap = spread(prices[ticker], prices["CAC40"])
-        text = f"{NAMES[ticker]} : {stock_return:+.2f} %, ecart avec le CAC 40 : {gap:+.2f} points"
-        kpis.append(html.P(text))
+    cell_style = {"border": "1px solid #ccc", "padding": "6px 12px"}
+    header_cells = []
+    for title in header:
+        header_cells.append(html.Th(title, style=cell_style))
+    table_rows = [html.Tr(header_cells)]
+    for line in lines:
+        cells = []
+        for value in line:
+            cells.append(html.Td(value, style=cell_style))
+        table_rows.append(html.Tr(cells))
 
-    kpis.append(html.P(f"CAC 40 : {total_return(prices['CAC40']):+.2f} %"))
-    return kpis
+    return html.Table(table_rows, style={"borderCollapse": "collapse", "margin": "12px 0"})
 
 
 def build_layout():
@@ -137,7 +169,7 @@ def update_dashboard(period):
         "",
         build_period_text(prices),
         build_context_text(report),
-        build_kpis(prices),
+        build_kpi_table(prices),
     )
 
 

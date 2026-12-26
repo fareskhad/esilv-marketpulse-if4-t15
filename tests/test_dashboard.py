@@ -2,26 +2,30 @@
 from app import dashboard
 from app.dashboard import build_figure, build_layout
 
+# Trois jours, pour pouvoir calculer une volatilité et une corrélation.
 PRICES = {
     "TTE": [
         {"date": "2026-12-01", "close": 50.0},
-        {"date": "2026-12-02", "close": 60.0},
+        {"date": "2026-12-02", "close": 55.0},
+        {"date": "2026-12-03", "close": 60.0},
     ],
     "BNP": [
         {"date": "2026-12-01", "close": 70.0},
-        {"date": "2026-12-02", "close": 63.0},
+        {"date": "2026-12-02", "close": 66.5},
+        {"date": "2026-12-03", "close": 63.0},
     ],
     "CAC40": [
         {"date": "2026-12-01", "close": 8000.0},
-        {"date": "2026-12-02", "close": 8800.0},
+        {"date": "2026-12-02", "close": 8400.0},
+        {"date": "2026-12-03", "close": 8800.0},
     ],
 }
 
 # Le CAC 40 avait un jour supplémentaire, retiré lors de l'alignement.
 REPORT = {
-    "TTE": {"received": 2, "common": 2, "removed": []},
-    "BNP": {"received": 2, "common": 2, "removed": []},
-    "CAC40": {"received": 3, "common": 2, "removed": ["2026-11-30"]},
+    "TTE": {"received": 3, "common": 3, "removed": []},
+    "BNP": {"received": 3, "common": 3, "removed": []},
+    "CAC40": {"received": 4, "common": 3, "removed": ["2026-11-30"]},
 }
 
 
@@ -41,8 +45,8 @@ def test_lines_start_at_100():
     for trace in figure.data:
         assert trace.y[0] == 100
 
-    # TotalEnergies passe de 50 à 60, donc 120 en base 100.
-    assert round(figure.data[0].y[1], 2) == 120
+    # TotalEnergies passe de 50 à 60, donc 120 en base 100 le dernier jour.
+    assert round(figure.data[0].y[-1], 2) == 120
 
 
 def test_layout_has_the_components():
@@ -59,13 +63,23 @@ def test_layout_has_the_components():
         assert f"id='{component_id}'" in text
 
 
-def test_kpis():
+def test_kpi_table():
     # TotalEnergies : +20 %, BNP : -10 %, CAC 40 : +10 %.
-    text = str(dashboard.build_kpis(PRICES))
+    text = str(dashboard.build_kpi_table(PRICES))
 
-    assert "TotalEnergies : +20.00 %, ecart avec le CAC 40 : +10.00 points" in text
-    assert "BNP Paribas : -10.00 %, ecart avec le CAC 40 : -20.00 points" in text
-    assert "CAC 40 : +10.00 %" in text
+    assert "Volatilité annualisée" in text
+    assert "Drawdown maximum" in text
+    assert "+20.00 %" in text and "+10.00 points" in text
+    assert "-20.00 points" in text
+    # BNP baisse de 70 à 63 sans jamais remonter : rendement et drawdown valent -10 %.
+    assert text.count("-10.00 %") == 2
+
+
+def test_kpi_table_has_one_line_per_series():
+    table = dashboard.build_kpi_table(PRICES)
+
+    # Une ligne d'en-tête, puis TotalEnergies, BNP Paribas et CAC 40.
+    assert len(table.children) == 4
 
 
 def test_context_text():
@@ -73,7 +87,7 @@ def test_context_text():
 
     assert "Fréquence journalière" in text
     assert "base 100, rendements en %, écarts en points" in text
-    assert "2 jours communs, jours retirés à l'alignement : CAC 40 1." in text
+    assert "3 jours communs, jours retirés à l'alignement : CAC 40 1." in text
 
 
 def test_period_choice_reloads_the_data(monkeypatch):
@@ -89,9 +103,9 @@ def test_period_choice_reloads_the_data(monkeypatch):
     assert periods == ["6mo"]
     assert len(figure.data) == 3
     assert message == ""
-    assert period_text == "Source : Yahoo Finance, du 2026-12-01 au 2026-12-02"
-    assert "2 jours communs" in context_text
-    assert len(kpis) == 3
+    assert period_text == "Source : Yahoo Finance, du 2026-12-01 au 2026-12-03"
+    assert "3 jours communs" in context_text
+    assert len(kpis.children) == 4
 
 
 def test_yahoo_failure_shows_a_message(monkeypatch):
