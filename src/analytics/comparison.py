@@ -32,6 +32,22 @@ def align_series(series):
     return aligned
 
 
+# pour chaque serie : jours recus, jours communs et dates retirees par l'alignement
+def alignment_report(series):
+    aligned = align_series(series)
+    report = {}
+    for name, rows in series.items():
+        kept_dates = set()
+        for row in aligned[name]:
+            kept_dates.add(row["date"])
+        removed = []
+        for row in rows:
+            if row["date"] not in kept_dates:
+                removed.append(row["date"])
+        report[name] = {"received": len(rows), "common": len(aligned[name]), "removed": removed}
+    return report
+
+
 # le premier jour vaut 100, les autres jours suivent le prix
 def base_100(rows):
     check_not_empty(rows, "base 100")
