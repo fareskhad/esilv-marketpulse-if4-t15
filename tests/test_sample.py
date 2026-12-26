@@ -39,3 +39,29 @@ def test_committed_sample_has_one_year():
     for ticker in ["TTE", "BNP", "CAC40"]:
         assert len(prices[ticker]) > 200
     assert info["source"] == "Yahoo Finance via yfinance"
+
+
+def test_dashboard_sample_mode(monkeypatch):
+    # en mode echantillon, le dashboard lit data/sample au lieu d'appeler Yahoo
+    from app import dashboard
+
+    def no_yahoo(period):
+        raise AssertionError("Yahoo ne doit pas etre appele en mode echantillon")
+
+    monkeypatch.setattr(dashboard, "SOURCE", "sample")
+    monkeypatch.setattr(dashboard, "CACHE", {})
+    monkeypatch.setattr(dashboard, "fetch_all_prices", no_yahoo)
+
+    prices, report = dashboard.load_data("6mo")
+
+    assert len(prices["CAC40"]) > 100
+    assert "échantillon hors ligne" in dashboard.build_period_text(prices)
+    assert "pas des données LIVE" in dashboard.build_source_banner()
+
+
+def test_no_banner_with_yahoo(monkeypatch):
+    from app import dashboard
+
+    monkeypatch.setattr(dashboard, "SOURCE", "yahoo")
+
+    assert dashboard.build_source_banner() == ""
