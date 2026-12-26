@@ -1,6 +1,8 @@
 # recupere les prix journaliers de Yahoo Finance pour les deux actions et le CAC 40
 import yfinance as yf
 
+from data.quality import clean_rows
+
 # nom qu'on utilise dans le projet -> symbole chez Yahoo
 YAHOO_SYMBOLS = {
     "TTE": "TTE.PA",
@@ -32,7 +34,8 @@ def fetch_prices(ticker, period="1y", interval="1d"):
                 "volume": float(row["Volume"]),
             }
         )
-    return rows
+    # on retire les jours sans prix valide avant de renvoyer la serie
+    return clean_rows(rows, ticker)
 
 
 def fetch_all_prices(period="1y", interval="1d"):
