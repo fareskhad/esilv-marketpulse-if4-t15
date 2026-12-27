@@ -5,6 +5,7 @@ Projet final du module Python, Git et Linux — ESILV, équipe 15 du groupe IF4.
 **Équipe :** Lina Nadine Abbes et Fares Khaddoudi.
 
 Le cahier des charges complet est dans [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md).
+Le dossier de preuves est disponible dans [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Présentation
 
