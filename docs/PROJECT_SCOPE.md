@@ -10,7 +10,7 @@
 | Dépôt | https://github.com/fareskhad/esilv-marketpulse-if4-t15 |
 | Rôles | Chaque Issue a un développeur et un reviewer, voir le backlog plus bas. Fares gère le dépôt et intègre les PR une fois relues. |
 | Validation du sujet | Sujet validé par le référent le 23/12/2026 |
-| Remise | 30/12/2026, version de remise à confirmer |
+| Remise | 30/12/2026, version v1.0.0 |
 
 ## Question financière et public visé
 
