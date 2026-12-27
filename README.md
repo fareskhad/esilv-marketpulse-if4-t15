@@ -5,6 +5,7 @@ Projet final du module Python, Git et Linux — ESILV, équipe 15 du groupe IF4.
 **Équipe :** Lina Nadine Abbes et Fares Khaddoudi.
 
 Le cahier des charges complet est dans [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md).
+Le dossier de preuves est disponible dans [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Présentation
 
@@ -100,7 +101,7 @@ approuvée par l'autre membre avant son intégration dans `main`. La branche
 Les messages de commit suivent la convention Conventional Commits. Après
 chaque intégration dans `main`, le workflow de release crée un tag de version
 (`feat` donne une version mineure, `fix` un correctif) et une page Release
-sur GitHub. La version de remise est à confirmer.
+sur GitHub. La version de remise est **v1.0.0**.
 
 ## Limites
 
