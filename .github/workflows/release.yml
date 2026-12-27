@@ -1,14 +1,22 @@
 name: Release
 
-# se lance quand une PR est mergee dans main
+# se lance quand une PR est mergee dans main, ou a la main pour publier une version precise
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version a publier, par exemple v1.0.0"
+        required: true
 
 permissions:
   contents: write
 
-concurrency: release
+# une seule release a la fois, et une release en attente n'est jamais annulee
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   ci:
@@ -22,17 +30,35 @@ jobs:
         with:
           fetch-depth: 0
       - id: version
-        run: ./scripts/next_version.sh
-      - name: Creer le tag
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$MANUAL_VERSION" ]; then
+            if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$MANUAL_VERSION"; then
+              echo "version invalide : $MANUAL_VERSION (format attendu : v1.0.0)"
+              exit 1
+            fi
+            echo "next=$MANUAL_VERSION" >> "$GITHUB_OUTPUT"
+          else
+            ./scripts/next_version.sh
+          fi
+      - name: Creer le tag et la release
         if: steps.version.outputs.next != ''
         env:
           TAG: ${{ steps.version.outputs.next }}
+          MANUAL_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
+          # on regarde sur GitHub, pas seulement en local, si le tag existe deja
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "le tag $TAG existe deja"
+            if [ -n "$MANUAL_VERSION" ]; then
+              exit 1
+            fi
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
+          gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag
